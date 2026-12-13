@@ -22,7 +22,13 @@ $fields = [
 ];
 
 $notes = [];
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'install') {
+    $out = Installer::composerInstall();
+    file_put_contents(DATA_DIR . '/deploy.log', '=== установка библиотек ' . date('Y-m-d H:i:s') . "\n" . $out);
+    header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?') . '?key=' . urlencode($key));
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'install') {
     $new = [];
     foreach (array_keys($fields) as $f) {
         $new[$f] = trim((string) ($_POST[$f] ?? ''));
@@ -49,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Проверки
 $checks = [];
+$checks[] = ['Библиотеки', HAVE_VENDOR, (HAVE_VENDOR ? 'установлены' : 'не установлены, нажми «Установить библиотеки» внизу') . ', PHP ' . PHP_VERSION];
 if (cfg('tg_token')) {
     $me = Telegram::api('getMe');
     $checks[] = ['Telegram-бот', ($me['ok'] ?? false), ($me['ok'] ?? false) ? '@' . $me['result']['username'] : ($me['description'] ?? 'ошибка')];
@@ -63,7 +70,7 @@ if (cfg('wa_token') && cfg('wa_phone_id')) {
     $checks[] = ['WhatsApp', false, 'нет токена или ID номера'];
 }
 $checks[] = ['Подпись вебхуков Meta', (bool) cfg('wa_app_secret'), cfg('wa_app_secret') ? 'секрет есть' : 'нет секрета приложения'];
-if (cfg('anthropic_key')) {
+if (cfg('anthropic_key') && HAVE_VENDOR) {
     try {
         $m = Brain::client()->models->retrieve((string) cfg('model', 'claude-opus-5-5'));
         $checks[] = ['Claude', true, 'ключ работает, модель ' . $m->id];
@@ -111,6 +118,10 @@ URL обратного вызова: <code><?= $h(base_url() . '/wa.php') ?></co
 <?php endforeach; ?>
 <button type="submit">Сохранить и проверить</button>
 </form>
+
+<h2>Обслуживание</h2>
+<form method="post"><input type="hidden" name="key" value="<?= $h($key) ?>"><input type="hidden" name="action" value="install">
+<button type="submit"><?= HAVE_VENDOR ? 'Переустановить библиотеки' : 'Установить библиотеки' ?></button> <small>занимает до минуты</small></form>
 
 <?php if (is_file(DATA_DIR . '/deploy.log')): ?>
 <h2>Последняя заливка</h2>

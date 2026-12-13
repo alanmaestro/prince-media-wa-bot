@@ -7,14 +7,18 @@ define('DATA_DIR', getenv('PMBOT_DATA_DIR') ?: BOT_ROOT . '/data');
 
 date_default_timezone_set('Asia/Almaty');
 
-if (is_file(BOT_ROOT . '/vendor/autoload.php')) {
+define('HAVE_VENDOR', is_file(BOT_ROOT . '/vendor/autoload.php'));
+if (HAVE_VENDOR) {
     require BOT_ROOT . '/vendor/autoload.php';
 }
 require __DIR__ . '/Store.php';
 require __DIR__ . '/WhatsApp.php';
 require __DIR__ . '/Telegram.php';
-require __DIR__ . '/Brain.php';
+if (HAVE_VENDOR) {
+    require __DIR__ . '/Brain.php'; // нужен SDK Claude из vendor/
+}
 require __DIR__ . '/Bot.php';
+require __DIR__ . '/Installer.php';
 
 if (!is_dir(DATA_DIR)) {
     mkdir(DATA_DIR, 0700, true);
