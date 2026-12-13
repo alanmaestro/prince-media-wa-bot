@@ -195,6 +195,7 @@ if ($setupKey !== '') {
     $uris = array_column(calls(), 'uri');
     check('Кнопка «Подключить номер»: номер включён и подписка на сообщения',
         str_contains($html, 'номер включён для бота') && str_contains($html, 'будут приходить боту')
+        && str_contains($html, 'адрес бота передан') && in_array('/v23.0/APP1/subscriptions', $uris, true)
         && in_array('/v23.0/PHONE1/register', $uris, true) && in_array('/v23.0/WABA1/subscribed_apps', $uris, true)
         && ($cfgNow()['wa_connected_phone'] ?? '') === 'PHONE1',
         mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($html))), 0, 400) . ' | ' . implode(', ', $uris));
