@@ -59,6 +59,11 @@ $checks[] = ['Библиотеки', HAVE_VENDOR, (HAVE_VENDOR ? 'установ
 if (cfg('tg_token')) {
     $me = Telegram::api('getMe');
     $checks[] = ['Telegram-бот', ($me['ok'] ?? false), ($me['ok'] ?? false) ? '@' . $me['result']['username'] : ($me['description'] ?? 'ошибка')];
+    $wh = Telegram::api('getWebhookInfo')['result'] ?? [];
+    $whOk = ($wh['url'] ?? '') === base_url() . '/tg.php' && empty($wh['last_error_message']);
+    $checks[] = ['Связь с Telegram', $whOk, ($wh['url'] ?? '') === '' ? 'вебхук не подключён, нажми «Сохранить и проверить»'
+        : (($wh['url'] ?? '') . (empty($wh['last_error_message']) ? '' : ', ошибка: ' . $wh['last_error_message'] . ' (' . date('H:i', (int) ($wh['last_error_date'] ?? 0)) . ')')
+        . ', в очереди у Telegram: ' . (int) ($wh['pending_update_count'] ?? 0))];
     $checks[] = ['Группа в Telegram', (bool) cfg('tg_chat_id'), cfg('tg_chat_id') ? 'привязана' : 'добавь бота в группу админом и напиши там /bind'];
 } else {
     $checks[] = ['Telegram-бот', false, 'нет токена'];
@@ -122,6 +127,11 @@ URL обратного вызова: <code><?= $h(base_url() . '/wa.php') ?></co
 <h2>Обслуживание</h2>
 <form method="post"><input type="hidden" name="key" value="<?= $h($key) ?>"><input type="hidden" name="action" value="install">
 <button type="submit"><?= HAVE_VENDOR ? 'Переустановить библиотеки' : 'Установить библиотеки' ?></button> <small>занимает до минуты</small></form>
+
+<?php if (is_file(DATA_DIR . '/bot.log')): ?>
+<h2>Журнал бота (последние строки)</h2>
+<pre style="white-space:pre-wrap;background:#f7f7f7;padding:12px;border-radius:8px;font-size:13px"><?= $h(implode("\n", array_slice(file(DATA_DIR . '/bot.log', FILE_IGNORE_NEW_LINES) ?: [], -25))) ?></pre>
+<?php endif; ?>
 
 <?php if (is_file(DATA_DIR . '/deploy.log')): ?>
 <h2>Последняя заливка</h2>
