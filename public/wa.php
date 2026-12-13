@@ -2,6 +2,7 @@
 // Вебхук WhatsApp (Meta). Адрес указывается в настройках приложения Meta.
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
+ignore_user_abort(true); // отправитель может не дождаться ответа, событие всё равно должно попасть в очередь
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     // Подтверждение вебхука в Meta.
@@ -22,10 +23,7 @@ if (!WhatsApp::signatureOk($raw, $_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? null)) 
     exit;
 }
 
-respond_now();
-
-try {
-    Bot::onWhatsApp(json_decode($raw, true) ?: []);
-} catch (\Throwable $e) {
-    logline('WA handler error: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
-}
+// Ответить Meta сразу, а думать в фоне (см. src/Queue.php).
+Queue::kick(Queue::push('wa', $raw));
+Queue::sweep();
+echo 'OK';

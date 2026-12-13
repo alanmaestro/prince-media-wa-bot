@@ -18,6 +18,7 @@ if (HAVE_VENDOR) {
     require __DIR__ . '/Brain.php'; // нужен SDK Claude из vendor/
 }
 require __DIR__ . '/Bot.php';
+require __DIR__ . '/Queue.php';
 require __DIR__ . '/Installer.php';
 
 if (!is_dir(DATA_DIR)) {

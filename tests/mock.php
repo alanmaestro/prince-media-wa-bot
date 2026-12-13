@@ -1,7 +1,9 @@
 <?php
-// Поддельные Meta Graph API, Telegram и Claude для локальной проверки. Запуск: php -S 127.0.0.1:8901 tests/mock.php
+// Поддельные Meta Graph API, Telegram и Claude для проверки бота.
+// На компьютере: php -S 127.0.0.1:8901 tests/mock.php. На хостинге подключается из public/selftest.php.
 $log = getenv('MOCK_LOG') ?: sys_get_temp_dir() . '/pmbot-mock.log';
-$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$uri = $GLOBALS['MOCK_URI'] ?? parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$mockBase = $GLOBALS['MOCK_BASE'] ?? 'http://127.0.0.1:8901';
 $body = file_get_contents('php://input');
 file_put_contents($log, json_encode(['m' => $_SERVER['REQUEST_METHOD'], 'uri' => $uri, 'body' => $body ?: ($_POST ? array_map(fn($v) => is_string($v) ? $v : '[file]', $_POST) + ['files' => array_keys($_FILES)] : null)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
 header('Content-Type: application/json');
@@ -29,7 +31,6 @@ if (str_starts_with($uri, '/v1/models/')) {
 // Telegram
 if (preg_match('#^/bot[^/]+/(\w+)$#', $uri, $mm)) {
     $method = $mm[1];
-    static $n = 100;
     $res = match ($method) {
         'createForumTopic' => ['message_thread_id' => random_int(100, 999), 'name' => 'x'],
         'getMe' => ['id' => 1, 'is_bot' => true, 'username' => 'pm_test_bot'],
@@ -55,7 +56,7 @@ if (preg_match('#^/v[\d.]+/(\w+)/messages$#', $uri)) {
     return;
 }
 if (preg_match('#^/v[\d.]+/media(\w+)$#', $uri)) {
-    echo json_encode(['url' => 'http://127.0.0.1:8901/file.jpg', 'mime_type' => 'image/jpeg']);
+    echo json_encode(['url' => $mockBase . '/file.jpg', 'mime_type' => 'image/jpeg']);
     return;
 }
 if ($uri === '/file.jpg') {
