@@ -81,11 +81,42 @@ final class WhatsApp
         return http_req('GET', self::base() . '/' . cfg('wa_phone_id') . '?fields=display_phone_number,verified_name,quality_rating,name_status,status,platform_type', null, self::auth(), 15);
     }
 
+    /** Сведения о токене: приложение и доступные объекты. */
+    private static function tokenInfo(): array
+    {
+        static $info = null;
+        if ($info === null) {
+            $t = (string) cfg('wa_token');
+            [, $data] = http_req('GET', self::base() . '/debug_token?input_token=' . urlencode($t), null, self::auth(), 15);
+            $info = $data['data'] ?? [];
+        }
+        return $info;
+    }
+
+    /** Подписать приложение на вебхук WhatsApp (адрес бота, маркер, поле messages). */
+    public static function subscribeAppWebhook(): array
+    {
+        $appId = (string) (self::tokenInfo()['app_id'] ?? '');
+        $secret = (string) cfg('wa_app_secret');
+        if ($appId === '' || $secret === '' || !cfg('wa_verify_token')) {
+            return [false, 'нет ID приложения, секрета или маркера'];
+        }
+        [$code, $data] = http_req('POST', self::base() . '/' . $appId . '/subscriptions?access_token=' . urlencode($appId . '|' . $secret), [
+            'object' => 'whatsapp_business_account',
+            'callback_url' => base_url() . '/wa.php',
+            'verify_token' => (string) cfg('wa_verify_token'),
+            'fields' => 'messages',
+            'include_values' => true,
+        ], [], 40);
+        $ok = $code === 200 && ($data['success'] ?? false);
+        logline("WA app webhook $appId: " . ($ok ? 'ok' : "HTTP $code " . json_encode($data['error'] ?? null, JSON_UNESCAPED_UNICODE)));
+        return [$ok, $ok ? '' : ($data['error']['message'] ?? "HTTP $code")];
+    }
+
     /** ID WhatsApp-аккаунтов (WABA), к которым у токена есть доступ. */
     public static function wabaIds(): array
     {
-        $t = (string) cfg('wa_token');
-        [$code, $data] = http_req('GET', self::base() . '/debug_token?input_token=' . urlencode($t), null, self::auth(), 15);
+        $data = ['data' => self::tokenInfo()];
         $ids = [];
         foreach (($data['data']['granular_scopes'] ?? []) as $s) {
             if (in_array($s['scope'] ?? '', ['whatsapp_business_management', 'whatsapp_business_messaging'], true)) {
@@ -118,6 +149,9 @@ final class WhatsApp
             : 'WhatsApp: номер включить не удалось (' . trim(($data['error']['code'] ?? '') . ' ' . ($data['error']['message'] ?? "HTTP $code") . ' ' . ($data['error']['error_data']['details'] ?? '')) . ').';
         logline('WA register: ' . ($regOk ? 'ok' : "HTTP $code " . json_encode($data['error'] ?? null, JSON_UNESCAPED_UNICODE)));
 
+        [$hookOk, $hookErr] = self::subscribeAppWebhook();
+        $notes[] = $hookOk ? 'WhatsApp: адрес бота передан в Meta.' : "WhatsApp: адрес бота в Meta не передан ($hookErr).";
+
         $wabas = self::wabaIds();
         if (!$wabas) {
             $notes[] = 'WhatsApp: не нашёл аккаунт WhatsApp у токена. Проверь, что системному пользователю выдан доступ к аккаунту WhatsApp.';
@@ -136,7 +170,7 @@ final class WhatsApp
         if ($subOk) {
             $notes[] = 'WhatsApp: сообщения клиентов будут приходить боту.';
         }
-        if ($regOk && $subOk) {
+        if ($regOk && $subOk && $hookOk) {
             save_cfg(['wa_connected_phone' => (string) cfg('wa_phone_id')]);
         }
         return $notes;
