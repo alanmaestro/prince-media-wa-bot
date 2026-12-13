@@ -81,7 +81,8 @@ function settle(): void
     global $D;
     usleep((int) (($D + 2) * 1_000_000));
 }
-$sent = fn() => array_values(array_filter(calls(), fn($c) => preg_match('#/messages$#', $c['uri']) && str_starts_with($c['uri'], '/v') && !str_contains($c['body'] ?? '', '"status"')));
+// Сообщения клиенту: POST /v23.0/<id номера>/messages (не Claude /v1/messages и не отметка «прочитано»).
+$sent = fn() => array_values(array_filter(calls(), fn($c) => preg_match('#^/v[\d.]+/\w+/messages$#', $c['uri']) && !str_contains($c['body'] ?? '', '"status"')));
 $dump = fn() => implode(' | ', array_map(fn($c) => $c['uri'] . ' ' . mb_substr((string) ($c['body'] ?? ''), 0, 160), $sent()));
 $tgSent = fn(string $needle = '') => array_values(array_filter(calls(), fn($c) => str_contains($c['uri'], '/sendMessage') && ($needle === '' || str_contains($c['body'], $needle))));
 $db = fn() => new PDO("sqlite:$tmp/bot.sqlite");
@@ -162,11 +163,13 @@ echo "Фото от клиента\n";
 reset_calls();
 wa([['id' => 'wamid.p1', 'type' => 'image', 'image' => ['id' => 'media777', 'caption' => 'вот наша реклама']]], '77033334455', 'Дана');
 check('Фото переслано в Telegram', waitFor(fn() => count(array_filter(calls(), fn($c) => str_contains($c['uri'], 'sendPhoto'))) === 1));
+waitFor(fn() => count($sent()) >= 2); // дождаться ответа ИИ, чтобы он не попал в следующий сценарий
 
 echo "Прошло 24 часа: WhatsApp не принимает текст\n";
 reset_calls();
 wa([['id' => 'wamid.e1', 'type' => 'text', 'text' => ['body' => 'привет']]], '77000000024', 'Старый');
 check('Ошибка понятно описана в Telegram', waitFor(fn() => count($tgSent('24 часов')) === 1));
+settle();
 
 echo "Команды в общем чате\n";
 $cfgNow = fn() => json_decode((string) file_get_contents("$tmp/config.json"), true);
