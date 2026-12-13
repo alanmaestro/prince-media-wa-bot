@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'insta
     header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?') . '?key=' . urlencode($key));
     exit;
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'install') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !in_array($_POST['action'] ?? '', ['install', 'wa_connect'], true)) {
     $new = [];
     foreach (array_keys($fields) as $f) {
         $new[$f] = trim((string) ($_POST[$f] ?? ''));
@@ -50,7 +50,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'insta
         ]);
         $notes[] = ($r['ok'] ?? false) ? 'Telegram: вебхук подключён.' : 'Telegram: не получилось подключить вебхук (' . ($r['description'] ?? '?') . ').';
     }
+    // Номер WhatsApp включается один раз, сразу после того как вставлены токен и ID номера.
+    if (cfg('wa_token') && cfg('wa_phone_id') && cfg('wa_connected_phone') !== cfg('wa_phone_id')) {
+        $notes = array_merge($notes, WhatsApp::connect());
+    }
     $notes[] = 'Сохранено.';
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'wa_connect' && cfg('wa_token') && cfg('wa_phone_id')) {
+    $notes = WhatsApp::connect();
 }
 
 // Проверки
@@ -70,7 +77,7 @@ if (cfg('tg_token')) {
 }
 if (cfg('wa_token') && cfg('wa_phone_id')) {
     [$code, $data] = WhatsApp::phoneInfo();
-    $checks[] = ['WhatsApp', $code === 200, $code === 200 ? (($data['display_phone_number'] ?? '') . ', ' . ($data['verified_name'] ?? '') . ', статус имени: ' . ($data['name_status'] ?? '?')) : ($data['error']['message'] ?? "HTTP $code")];
+    $checks[] = ['WhatsApp', $code === 200, $code === 200 ? (($data['display_phone_number'] ?? '') . ', ' . ($data['verified_name'] ?? '') . ', статус имени: ' . ($data['name_status'] ?? '?') . ', подключение: ' . ($data['status'] ?? '?') . ' / ' . ($data['platform_type'] ?? '?')) : ($data['error']['message'] ?? "HTTP $code")];
 } else {
     $checks[] = ['WhatsApp', false, 'нет токена или ID номера'];
 }
@@ -127,6 +134,10 @@ URL обратного вызова: <code><?= $h(base_url() . '/wa.php') ?></co
 <h2>Обслуживание</h2>
 <form method="post"><input type="hidden" name="key" value="<?= $h($key) ?>"><input type="hidden" name="action" value="install">
 <button type="submit"><?= HAVE_VENDOR ? 'Переустановить библиотеки' : 'Установить библиотеки' ?></button> <small>занимает до минуты</small></form>
+<?php if (cfg('wa_token') && cfg('wa_phone_id')): ?>
+<form method="post"><input type="hidden" name="key" value="<?= $h($key) ?>"><input type="hidden" name="action" value="wa_connect">
+<button type="submit">Подключить номер WhatsApp заново</button> <small>включить номер для бота и подписаться на сообщения</small></form>
+<?php endif; ?>
 
 <?php if (is_file(DATA_DIR . '/bot.log')): ?>
 <h2>Журнал бота (последние строки)</h2>
