@@ -82,6 +82,7 @@ function settle(): void
     usleep((int) (($D + 2) * 1_000_000));
 }
 $sent = fn() => array_values(array_filter(calls(), fn($c) => preg_match('#/messages$#', $c['uri']) && str_starts_with($c['uri'], '/v') && !str_contains($c['body'] ?? '', '"status"')));
+$dump = fn() => implode(' | ', array_map(fn($c) => $c['uri'] . ' ' . mb_substr((string) ($c['body'] ?? ''), 0, 160), $sent()));
 $tgSent = fn(string $needle = '') => array_values(array_filter(calls(), fn($c) => str_contains($c['uri'], '/sendMessage') && ($needle === '' || str_contains($c['body'], $needle))));
 $db = fn() => new PDO("sqlite:$tmp/bot.sqlite");
 $mode = fn(string $wa) => $db()->query("SELECT mode FROM chats WHERE wa_id='$wa'")->fetchColumn();
@@ -104,7 +105,7 @@ wa([['id' => 'wamid.in2', 'type' => 'text', 'text' => ['body' => 'Сколько
 check('Ответ ИИ ушёл в WhatsApp', waitFor(fn() => count($sent()) >= 1));
 settle();
 $out = $sent();
-check('Один ответ на оба сообщения (разбит на 2 части)', count($out) === 2, count($out) . ' отправок');
+check('Один ответ на оба сообщения (разбит на 2 части)', count($out) === 2, count($out) . ' отправок: ' . $dump());
 $claude = array_values(array_filter(calls(), fn($c) => $c['uri'] === '/v1/messages'));
 check('Claude вызван один раз', count($claude) === 1, count($claude) . ' вызовов');
 $req = json_decode($claude[0]['body'] ?? '{}', true);
@@ -155,7 +156,7 @@ settle();
 $claude = array_values(array_filter(calls(), fn($c) => $c['uri'] === '/v1/messages'));
 $lastReq = json_decode(end($claude)['body'] ?? '{}', true);
 check('Ответ учёл дописанное сообщение', str_contains(json_encode($lastReq['messages'] ?? [], JSON_UNESCAPED_UNICODE), 'и ещё вопрос'));
-check('Клиенту ушёл только один ответ (2 части)', count($sent()) === 2, count($sent()) . ' отправок');
+check('Клиенту ушёл только один ответ (2 части)', count($sent()) === 2, count($sent()) . ' отправок: ' . $dump());
 
 echo "Фото от клиента\n";
 reset_calls();
@@ -174,7 +175,7 @@ tg('/pause', null);
 check('/pause выключает ИИ везде', waitFor(fn() => ($cfgNow()['ai_enabled'] ?? null) === false));
 wa([['id' => 'wamid.x1', 'type' => 'text', 'text' => ['body' => 'алло']]], '77044445566', 'Тест');
 settle();
-check('При паузе ИИ не отвечает', count($sent()) === 0);
+check('При паузе ИИ не отвечает', count($sent()) === 0, $dump());
 tg('/resume', null);
 check('/resume включает', waitFor(fn() => ($cfgNow()['ai_enabled'] ?? null) === true));
 tg('/status', null);
