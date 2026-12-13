@@ -65,10 +65,10 @@ if ($uri === '/file.jpg') {
     return;
 }
 if (preg_match('#^/v[\d.]+/debug_token$#', $uri)) {
-    echo json_encode(['data' => ['is_valid' => true, 'granular_scopes' => [['scope' => 'whatsapp_business_management', 'target_ids' => ['WABA1']], ['scope' => 'whatsapp_business_messaging', 'target_ids' => ['WABA1']]]]]);
+    echo json_encode(['data' => ['is_valid' => true, 'app_id' => 'APP1', 'granular_scopes' => [['scope' => 'whatsapp_business_management', 'target_ids' => ['WABA1']], ['scope' => 'whatsapp_business_messaging', 'target_ids' => ['WABA1']]]]]);
     return;
 }
-if (preg_match('#^/v[\d.]+/\w+/(register|subscribed_apps)$#', $uri)) {
+if (preg_match('#^/v[\d.]+/\w+/(register|subscribed_apps|subscriptions)$#', $uri)) {
     echo json_encode(['success' => true]);
     return;
 }
