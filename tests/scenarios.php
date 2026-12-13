@@ -193,12 +193,12 @@ if ($setupKey !== '') {
 }
 
 echo "Очередь\n";
-check('Очередь пуста, всё обработано', count(glob("$tmp/queue/*") ?: []) === 0, implode(', ', array_map('basename', glob("$tmp/queue/*") ?: [])));
+check('Очередь пуста, всё обработано', waitFor(fn() => count(glob("$tmp/queue/*") ?: []) === 0, 10), implode(', ', array_map('basename', glob("$tmp/queue/*") ?: [])));
 
 $errs = [];
 foreach (array_merge(["$tmp/bot.log"], $extraLogs ?? []) as $f) {
     foreach (preg_split('/\n/', (string) @file_get_contents($f)) as $line) {
-        if (preg_match('/error|warning|fatal|застрял/i', $line) && !str_contains($line, 'WA send to 77000000024')) {
+        if (preg_match('/error|warning|fatal|застрял|не стартовал|с попытки/i', $line) && !str_contains($line, 'WA send to 77000000024')) {
             $errs[] = $line;
         }
     }

@@ -50,15 +50,37 @@ final class Queue
         return (bool) preg_match(self::NAME, $job);
     }
 
-    /** Запустить обработку задания отдельным запросом и не ждать её конца. */
+    /**
+     * Запустить обработку задания отдельным запросом и не ждать её конца.
+     * Проверяет, что обработчик взял задание; если нет (хостинг занят), пинает ещё раз.
+     */
     public static function kick(string $job): void
+    {
+        $src = self::dir() . "/$job.json";
+        for ($try = 1; $try <= 3; $try++) {
+            self::kickOnce($job);
+            for ($i = 0; $i < 5; $i++) {
+                clearstatcache(true, $src);
+                if (!is_file($src)) {
+                    if ($try > 1) {
+                        logline("Queue: $job взят с попытки $try");
+                    }
+                    return; // взял
+                }
+                usleep(200_000);
+            }
+        }
+        logline("Queue: обработчик для $job не стартовал, задание подберёт расписание");
+    }
+
+    private static function kickOnce(string $job): void
     {
         $ch = curl_init(base_url() . '/worker.php');
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => http_build_query(['job' => $job, 'token' => self::token($job)]),
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT_MS => 2000,
+            CURLOPT_TIMEOUT_MS => 1500,
             CURLOPT_NOSIGNAL => true,
         ]);
         curl_exec($ch);
