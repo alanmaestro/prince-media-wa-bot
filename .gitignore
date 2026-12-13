@@ -1,0 +1,6 @@
+data/*
+!data/.htaccess
+composer.phar
+composer.lock
+vendor/
+.DS_Store
