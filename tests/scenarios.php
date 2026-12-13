@@ -190,6 +190,14 @@ if ($setupKey !== '') {
     [, $html] = get('setup.php?key=' . urlencode($setupKey));
     check('С ключом открывается, проверки зелёные', substr_count($html, 'class="ok">✓') >= 5, mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($html))), 0, 600));
     check('Ключи на странице не светятся', !str_contains($html, 'watoken') && !str_contains($html, 'sk-test') && !str_contains($html, 'appsecret'));
+    reset_calls();
+    [, $html] = post('setup.php', http_build_query(['key' => $setupKey, 'action' => 'wa_connect']), ['Content-Type: application/x-www-form-urlencoded'], 20000);
+    $uris = array_column(calls(), 'uri');
+    check('Кнопка «Подключить номер»: номер включён и подписка на сообщения',
+        str_contains($html, 'номер включён для бота') && str_contains($html, 'будут приходить боту')
+        && in_array('/v23.0/PHONE1/register', $uris, true) && in_array('/v23.0/WABA1/subscribed_apps', $uris, true)
+        && ($cfgNow()['wa_connected_phone'] ?? '') === 'PHONE1',
+        mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($html))), 0, 400) . ' | ' . implode(', ', $uris));
 }
 
 echo "Очередь\n";
