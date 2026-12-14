@@ -125,6 +125,10 @@ final class WhatsApp
                 }
             }
         }
+        $manual = trim((string) cfg('wa_waba_id', ''));
+        if ($manual !== '') {
+            $ids[$manual] = true;
+        }
         return array_keys($ids);
     }
 
