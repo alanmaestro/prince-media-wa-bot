@@ -18,6 +18,7 @@ $fields = [
     'tg_token' => ['Токен Telegram-бота', 'Из @BotFather, вида 123456:ABC...'],
     'wa_token' => ['Постоянный токен WhatsApp', 'Meta Business → Системные пользователи → Сгенерировать токен'],
     'wa_phone_id' => ['ID номера WhatsApp', 'developers.facebook.com → приложение → WhatsApp → Настройка API → Phone number ID'],
+    'wa_waba_id' => ['ID аккаунта WhatsApp (WABA)', 'Необязательно. Meta Business → WhatsApp Manager → ID аккаунта. Нужен, если бот сам не нашёл аккаунт'],
     'wa_app_secret' => ['Секрет приложения Meta', 'developers.facebook.com → приложение → Настройки → Основное → Секрет приложения'],
 ];
 
